@@ -7,11 +7,16 @@ import {
 } from '@aws-sdk/client-s3';
 import { fromIni } from '@aws-sdk/credential-providers';
 import { captureAWSv3Client } from 'aws-xray-sdk';
+import { SharedClients } from './shared-clients';
 
 export class S3Storage {
 	private static readonly defaultConfig: Partial<S3ClientConfig> = {
 		region: process.env.REGION || 'eu-west-1',
 	};
+
+	private static readonly sharedClients = new SharedClients<Partial<S3ClientConfig>, S3Client>((config) =>
+		S3Storage.getClient(config)
+	);
 
 	/**
 	 * Get an S3 client
@@ -40,6 +45,13 @@ export class S3Storage {
 		params: GetObjectRequest,
 		config: Partial<S3ClientConfig> = S3Storage.defaultConfig
 	): Promise<GetObjectCommandOutput> {
-		return S3Storage.getClient(config).send(new GetObjectCommand(params));
+		return S3Storage.sharedClients.get(config).send(new GetObjectCommand(params));
+	}
+
+	/**
+	 * Forget the clients shared by the helper methods. Intended for tests that replace the client mock between cases.
+	 */
+	static clearSharedClients(): void {
+		S3Storage.sharedClients.clear();
 	}
 }

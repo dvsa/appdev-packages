@@ -1,6 +1,7 @@
 import { SESClient, type SESClientConfig, SendEmailCommand, type SendEmailCommandOutput } from '@aws-sdk/client-ses';
 import { fromIni } from '@aws-sdk/credential-providers';
 import { captureAWSv3Client } from 'aws-xray-sdk';
+import { SharedClients } from './shared-clients';
 
 export interface SendPayload {
 	to: string[];
@@ -22,6 +23,10 @@ export class SimpleEmailService {
 	private static readonly defaultConfig: Partial<SESClientConfig> = {
 		region: process.env.REGION || 'eu-west-1',
 	};
+
+	private static readonly sharedClients = new SharedClients<Partial<SESClientConfig>, SESClient>((config) =>
+		SimpleEmailService.getClient(config)
+	);
 
 	/**
 	 * Get an SES client
@@ -50,7 +55,7 @@ export class SimpleEmailService {
 		payload: SendPayload,
 		config: Partial<SESClientConfig> = SimpleEmailService.defaultConfig
 	): Promise<SendEmailCommandOutput> {
-		return SimpleEmailService.getClient(config).send(
+		return SimpleEmailService.sharedClients.get(config).send(
 			new SendEmailCommand({
 				Source: payload.from,
 				Destination: {
@@ -76,5 +81,12 @@ export class SimpleEmailService {
 				},
 			})
 		);
+	}
+
+	/**
+	 * Forget the clients shared by the helper methods. Intended for tests that replace the client mock between cases.
+	 */
+	static clearSharedClients(): void {
+		SimpleEmailService.sharedClients.clear();
 	}
 }

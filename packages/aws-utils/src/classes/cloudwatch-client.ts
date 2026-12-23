@@ -6,11 +6,16 @@ import {
 } from '@aws-sdk/client-cloudwatch-logs';
 import { fromIni } from '@aws-sdk/credential-providers';
 import { captureAWSv3Client } from 'aws-xray-sdk';
+import { SharedClients } from './shared-clients';
 
 export class CloudWatchClient {
 	private static readonly defaultConfig: Partial<CloudWatchLogsClientConfig> = {
 		region: process.env.REGION || 'eu-west-1',
 	};
+
+	private static readonly sharedClients = new SharedClients<Partial<CloudWatchLogsClientConfig>, CloudWatchLogsClient>(
+		(config) => CloudWatchClient.getClient(config)
+	);
 
 	static getClient(config: Partial<CloudWatchLogsClientConfig> = CloudWatchClient.defaultConfig) {
 		if (process.env.USE_CREDENTIALS === 'true') {
@@ -27,6 +32,13 @@ export class CloudWatchClient {
 		params: StartQueryRequest,
 		config: Partial<CloudWatchLogsClientConfig> = CloudWatchClient.defaultConfig
 	) {
-		return CloudWatchClient.getClient(config).send(new StartQueryCommand(params));
+		return CloudWatchClient.sharedClients.get(config).send(new StartQueryCommand(params));
+	}
+
+	/**
+	 * Forget the clients shared by the helper methods. Intended for tests that replace the client mock between cases.
+	 */
+	static clearSharedClients(): void {
+		CloudWatchClient.sharedClients.clear();
 	}
 }

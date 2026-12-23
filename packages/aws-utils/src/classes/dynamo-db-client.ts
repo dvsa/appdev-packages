@@ -9,11 +9,16 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { TranslateConfig } from '@aws-sdk/lib-dynamodb/dist-types/DynamoDBDocumentClient';
 import { captureAWSv3Client } from 'aws-xray-sdk';
+import { SharedClients } from './shared-clients';
 
 export class DynamoDb {
 	private static readonly defaultConfig: Partial<DynamoDBClientConfig> = {
 		region: process.env.REGION || 'eu-west-1',
 	};
+
+	private static readonly sharedClients = new SharedClients<Partial<DynamoDBClientConfig>, DynamoDBDocumentClient>(
+		(config) => DynamoDb.getClient(config)
+	);
 
 	/**
 	 * Get a DynamoDB client
@@ -63,7 +68,7 @@ export class DynamoDb {
 
 		let lastEvaluatedKey: Record<string, AttributeValue> | undefined;
 
-		const client = DynamoDb.getClient(clientConfig);
+		const client = DynamoDb.sharedClients.get(clientConfig);
 
 		const params = {
 			ExclusiveStartKey: lastEvaluatedKey,
@@ -99,7 +104,7 @@ export class DynamoDb {
 
 		let lastEvaluatedKey: Record<string, AttributeValue> | undefined;
 
-		const client = DynamoDb.getClient(clientConfig);
+		const client = DynamoDb.sharedClients.get(clientConfig);
 
 		const params = {
 			ExclusiveStartKey: lastEvaluatedKey,
@@ -116,5 +121,12 @@ export class DynamoDb {
 		} while (lastEvaluatedKey);
 
 		return rows;
+	}
+
+	/**
+	 * Forget the clients shared by the helper methods. Intended for tests that replace the client mock between cases.
+	 */
+	static clearSharedClients(): void {
+		DynamoDb.sharedClients.clear();
 	}
 }
