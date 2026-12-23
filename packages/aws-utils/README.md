@@ -45,6 +45,16 @@ CAN:
 
 # Contents
 
+## Shared clients
+
+`getClient` makes a new client on every call. The helper methods (`DynamoDb.fullScan`, `DynamoDb.recursiveFetch`, `SecretsManager.get`, `S3Storage.download`, `SimpleEmailService.send` and `CloudWatchClient.startQuery`) share one client between calls that have the same config values, so that connections are reused. If a config value is an object or function, such as custom credentials, the helper makes a new client for that call.
+
+In tests that replace the AWS client mock between cases, call `clearSharedClients()` on the class first:
+
+```ts
+beforeEach(() => DynamoDb.clearSharedClients());
+```
+
 ## CloudWatchClient
 
 ### Overview
@@ -440,6 +450,22 @@ async function fetchYamlSecret() {
 
 fetchYamlSecret();
 ```
+
+#### Reusing a Secret
+By default, every call reads the secret from AWS. To reuse a secret that was read recently, pass `maxAgeSeconds`.
+
+```ts
+const secret = await SecretsManager.get<{ apiKey: string }>(
+  { SecretId: "your-secret-name" },
+  {},
+  { maxAgeSeconds: 300 }
+);
+```
+
+- After a secret is rotated, the old value may be returned for up to `maxAgeSeconds`. Choose a value that your rotation can tolerate.
+- Every caller gets the same object, so do not modify it.
+- Failed reads are not cached.
+- The option has no effect when the client config has an object or function in it, such as custom credentials.
 
 #### AWS X-Ray Integration
 If AWS X-Ray tracing is enabled (`_X_AMZN_TRACE_ID` is present in the environment variables), the client is automatically captured by AWS X-Ray for tracing requests.

@@ -80,6 +80,7 @@ describe('DynamoDb', () => {
 		let mockSend: jest.Mock;
 
 		beforeEach(() => {
+			DynamoDb.clearSharedClients();
 			mockSend = jest.fn();
 			(DynamoDBDocumentClient.from as jest.Mock).mockReturnValue({
 				send: mockSend,

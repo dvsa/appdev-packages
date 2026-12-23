@@ -26,6 +26,9 @@ export function ValidateRequestBody<T>(
 	return (_target: T, _propertyKey: string, descriptor: PropertyDescriptor) => {
 		const originalMethod = descriptor.value;
 
+		// Create this once. Ajv caches by object identity, so a new object per request would be compiled, and kept, each time
+		const schemaToValidate = opts?.isArray ? { type: 'array', items: schema } : schema;
+
 		// biome-ignore lint/suspicious/noExplicitAny: tuples should be any in this instance
 		descriptor.value = async function (...args: any[]) {
 			const [body] = args;
@@ -38,7 +41,6 @@ export function ValidateRequestBody<T>(
 			const payload = Buffer.isBuffer(body) ? JSON.parse(body.toString('utf-8')) : body;
 
 			// Create the appropriate schema based on whether we're validating an array or a single object
-			const schemaToValidate = opts?.isArray ? { type: 'array', items: schema } : schema;
 
 			const validateFunction = ajv.compile(schemaToValidate);
 

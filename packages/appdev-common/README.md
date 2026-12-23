@@ -214,7 +214,7 @@ const client = new AwsOIDCAzureTokenClient(
 const token = await client.getAccessToken();
 ```
 
-The token is cached statically — subsequent calls return the cached token until it expires (minus the skew window).
+Tokens are cached statically, one per tenant ID and client ID. Later calls return the cached token until it expires (minus the skew window), and parallel calls share one request.
 
 ## Options
 
@@ -270,7 +270,7 @@ const clientCredentials = new ClientCredentials(
 ```
 
 ### Retrieving an Access Token
-To obtain an access token, call the `getAccessToken` method. This method caches the token and only fetches a new one if the current token is expired or unavailable.
+To obtain an access token, call the `getAccessToken` method. This method caches one token per token URL, client ID, scope and resource, and only fetches a new one if that token is expired or unavailable. Parallel calls share one request.
 
 ```ts
 async function authenticate() {
