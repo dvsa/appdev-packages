@@ -1,5 +1,5 @@
 import { GetWebIdentityTokenCommand, STSClient } from '@aws-sdk/client-sts';
-import { decodeJwt, type JWTPayload } from 'jose';
+import { TokenCache } from './token-cache';
 
 export interface AzureTokenResponse {
 	token_type: string;
@@ -10,11 +10,8 @@ export interface AzureTokenResponse {
 
 interface Options {
 	/**
-	 *
-	 * Whether to log debug messages & tokens during the token retrieval process.
-	 * Useful for troubleshooting and understanding the flow of operations.
-	 *
-	 * Use with Caution, this could leak secrets!
+	 * Whether to log debug messages during the token retrieval process.
+	 * Useful for troubleshooting and understanding the flow of operations. Tokens are never logged.
 	 */
 	debugMode?: boolean;
 	/**
@@ -30,7 +27,7 @@ interface Options {
 }
 
 export class AwsOIDCAzureTokenClient {
-	private static accessToken: string;
+	private static readonly tokenCache = new TokenCache();
 	private static readonly stsClient = new STSClient();
 
 	/**
@@ -60,25 +57,11 @@ export class AwsOIDCAzureTokenClient {
 	 * @returns {Promise<string>} - The Azure access token
 	 */
 	public async getAccessToken(): Promise<string> {
-		if (
-			this.options?.forceFreshAuth ||
-			!AwsOIDCAzureTokenClient.accessToken ||
-			AwsOIDCAzureTokenClient.isAccessTokenExpired(this.options.expirySkewSeconds ?? 30)
-		) {
-			const { access_token } = await this.fetchFederatedCredentials();
-
-			if (this.options?.debugMode) {
-				// biome-ignore lint/suspicious/noConsole: intentional debug logging
-				console.log('[DEBUG] New Azure access token fetched:', access_token);
-			}
-
-			AwsOIDCAzureTokenClient.accessToken = access_token;
-		} else if (this.options?.debugMode) {
-			// biome-ignore lint/suspicious/noConsole: intentional debug logging
-			console.log('[DEBUG] Using existing Azure access token:', AwsOIDCAzureTokenClient.accessToken);
-		}
-
-		return AwsOIDCAzureTokenClient.accessToken;
+		return AwsOIDCAzureTokenClient.tokenCache.get(
+			JSON.stringify([this.tenantId, this.clientId]),
+			async () => (await this.fetchFederatedCredentials()).access_token,
+			{ ...this.options, description: 'Azure access token' }
+		);
 	}
 
 	/**
@@ -103,7 +86,7 @@ export class AwsOIDCAzureTokenClient {
 
 		if (this.options?.debugMode) {
 			// biome-ignore lint/suspicious/noConsole: intentional debug logging
-			console.log('[DEBUG] AWS JWT obtained', awsJwt);
+			console.log('[DEBUG] AWS JWT obtained');
 		}
 
 		const searchParams = new URLSearchParams({
@@ -125,30 +108,5 @@ export class AwsOIDCAzureTokenClient {
 		}
 
 		return await response.json();
-	}
-
-	/**
-	 * Check if the access token is expired
-	 * @returns {boolean} - Whether the access token is expired
-	 * @internal
-	 */
-	private static isAccessTokenExpired(skewSeconds: number): boolean {
-		let decodedAccessToken: JWTPayload;
-
-		try {
-			decodedAccessToken = decodeJwt(AwsOIDCAzureTokenClient.accessToken);
-		} catch (err) {
-			// biome-ignore lint/suspicious/noConsole: intentional error logging
-			console.error('Error decoding access token:', err);
-			return true;
-		}
-
-		const currentTime = Math.floor(Date.now() / 1000);
-
-		const exp = decodedAccessToken?.exp;
-		if (!exp) return true;
-
-		// treat as expired if we're within the skew window
-		return currentTime >= exp - skewSeconds;
 	}
 }

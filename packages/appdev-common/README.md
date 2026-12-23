@@ -202,7 +202,7 @@ const client = new AwsOIDCAzureTokenClient(
   "your-azure-client-id",  // Azure AD application (client) ID
   300,                      // Token duration in seconds (default: 300)
   {
-    debugMode: false,       // Log tokens & debug info (default: false)
+    debugMode: false,       // Log debug info, never tokens (default: false)
     forceFreshAuth: false,  // Skip cache, always fetch fresh (default: false)
     expirySkewSeconds: 30,  // Treat token as expired N seconds early (default: 30)
   }
@@ -214,13 +214,13 @@ const client = new AwsOIDCAzureTokenClient(
 const token = await client.getAccessToken();
 ```
 
-The token is cached statically — subsequent calls return the cached token until it expires (minus the skew window).
+Tokens are cached statically, one per tenant ID and client ID. Later calls return the cached token until it expires (minus the skew window), and parallel calls share one request.
 
 ## Options
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `debugMode` | `boolean` | `false` | Log debug messages and tokens. **Use with caution — can leak secrets.** |
+| `debugMode` | `boolean` | `false` | Log debug messages. Tokens are never logged. |
 | `forceFreshAuth` | `boolean` | `false` | Skip token caching, always fetch a new token. |
 | `expirySkewSeconds` | `number` | `30` | Treat token as expired this many seconds before actual expiry to avoid clock skew issues. |
 
@@ -270,7 +270,7 @@ const clientCredentials = new ClientCredentials(
 ```
 
 ### Retrieving an Access Token
-To obtain an access token, call the `getAccessToken` method. This method caches the token and only fetches a new one if the current token is expired or unavailable.
+To obtain an access token, call the `getAccessToken` method. This method caches one token per token URL, client ID, scope and resource, and only fetches a new one if that token is expired or unavailable. Parallel calls share one request.
 
 ```ts
 async function authenticate() {
@@ -286,12 +286,12 @@ authenticate();
 ```
 
 ### Debugging Mode
-If `debugMode` is enabled (set to `true` during instantiation), the class will log debug messages indicating whether it is fetching a new token or using a cached one.
+If `debugMode` is enabled (set to `true` during instantiation), the class will log debug messages indicating whether it is fetching a new token or using a cached one, and when the token expires. The token itself is never logged.
 
 Example logs:
 ```sh
-[DEBUG] New access token fetched: eyJhbGciOi...
-[DEBUG] Using existing access token: eyJhbGciOi...
+[DEBUG] New access token fetched, which expires at 2026-01-01T12:00:00.000Z
+[DEBUG] Using existing access token, which expires at 2026-01-01T12:00:00.000Z
 ```
 
 ## Error Handling

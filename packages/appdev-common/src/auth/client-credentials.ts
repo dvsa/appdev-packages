@@ -1,5 +1,5 @@
 import { stringify } from 'node:querystring';
-import { decodeJwt, type JWTPayload } from 'jose';
+import { TokenCache } from './token-cache';
 
 export interface ClientCredentialsResponse {
 	token_type: string;
@@ -10,11 +10,8 @@ export interface ClientCredentialsResponse {
 
 interface Options {
 	/**
-	 *
-	 * Whether to log debug messages & tokens during the token retrieval process.
-	 * Useful for troubleshooting and understanding the flow of operations.
-	 *
-	 * Use with Caution, this could leak secrets!
+	 * Whether to log debug messages during the token retrieval process.
+	 * Useful for troubleshooting and understanding the flow of operations. Tokens are never logged.
 	 */
 	debugMode?: boolean;
 	/**
@@ -30,7 +27,7 @@ interface Options {
 }
 
 export class ClientCredentials {
-	private static accessToken: string;
+	private static readonly tokenCache = new TokenCache();
 	private static readonly grantType = 'client_credentials';
 
 	/**
@@ -61,24 +58,11 @@ export class ClientCredentials {
 	 * @returns {Promise<string>} - The access token
 	 */
 	public async getAccessToken(): Promise<string> {
-		if (
-			this.options?.forceFreshAuth ||
-			!ClientCredentials.accessToken ||
-			ClientCredentials.isAccessTokenExpired(this.options.expirySkewSeconds ?? 30)
-		) {
-			const { access_token } = await this.fetchClientCredentials();
-
-			if (this.options?.debugMode) {
-				// biome-ignore lint/suspicious/noConsole: intentional debug logging
-				console.log('[DEBUG] New access token fetched:', access_token);
-			}
-
-			ClientCredentials.accessToken = access_token;
-		} else if (this.options?.debugMode) {
-			// biome-ignore lint/suspicious/noConsole: intentional error logging
-			console.log('[DEBUG] Using existing access token:', ClientCredentials.accessToken);
-		}
-		return ClientCredentials.accessToken;
+		return ClientCredentials.tokenCache.get(
+			JSON.stringify([this.tokenUrl, this.clientId, this.scope, this.resource]),
+			async () => (await this.fetchClientCredentials()).access_token,
+			{ ...this.options, description: 'access token' }
+		);
 	}
 
 	/**
@@ -114,30 +98,5 @@ export class ClientCredentials {
 		}
 
 		return (await response.json()) as Promise<ClientCredentialsResponse>;
-	}
-
-	/**
-	 * Check if the access token is expired
-	 * @returns {boolean} - Whether the access token is expired
-	 * @private
-	 */
-	private static isAccessTokenExpired(skewSeconds: number): boolean {
-		let decodedAccessToken: JWTPayload;
-
-		try {
-			decodedAccessToken = decodeJwt(ClientCredentials.accessToken);
-		} catch (err) {
-			// biome-ignore lint/suspicious/noConsole: intentional error logging
-			console.error('Error decoding access token:', err);
-			return true;
-		}
-
-		const currentTime = Math.floor(Date.now() / 1000);
-
-		const exp = decodedAccessToken?.exp;
-		if (!exp) return true;
-
-		// treat as expired if we're within the skew window
-		return currentTime >= exp - skewSeconds;
 	}
 }
