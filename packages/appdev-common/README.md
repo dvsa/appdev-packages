@@ -202,7 +202,7 @@ const client = new AwsOIDCAzureTokenClient(
   "your-azure-client-id",  // Azure AD application (client) ID
   300,                      // Token duration in seconds (default: 300)
   {
-    debugMode: false,       // Log debug info, never tokens (default: false)
+    debugMode: false,       // Log tokens & debug info (default: false)
     forceFreshAuth: false,  // Skip cache, always fetch fresh (default: false)
     expirySkewSeconds: 30,  // Treat token as expired N seconds early (default: 30)
   }
@@ -220,7 +220,7 @@ Tokens are cached statically, one per tenant ID and client ID. Later calls retur
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `debugMode` | `boolean` | `false` | Log debug messages. Tokens are never logged. |
+| `debugMode` | `boolean` | `false` | Log debug messages and tokens. **Use with caution — can leak secrets.** |
 | `forceFreshAuth` | `boolean` | `false` | Skip token caching, always fetch a new token. |
 | `expirySkewSeconds` | `number` | `30` | Treat token as expired this many seconds before actual expiry to avoid clock skew issues. |
 
@@ -286,12 +286,12 @@ authenticate();
 ```
 
 ### Debugging Mode
-If `debugMode` is enabled (set to `true` during instantiation), the class will log debug messages indicating whether it is fetching a new token or using a cached one, and when the token expires. The token itself is never logged.
+If `debugMode` is enabled (set to `true` during instantiation), the class will log debug messages indicating whether it is fetching a new token or using a cached one.
 
 Example logs:
 ```sh
-[DEBUG] New access token fetched, which expires at 2026-01-01T12:00:00.000Z
-[DEBUG] Using existing access token, which expires at 2026-01-01T12:00:00.000Z
+[DEBUG] New access token fetched: eyJhbGciOi...
+[DEBUG] Using existing access token: eyJhbGciOi...
 ```
 
 ## Error Handling

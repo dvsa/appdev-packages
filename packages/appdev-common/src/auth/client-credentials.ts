@@ -10,8 +10,11 @@ export interface ClientCredentialsResponse {
 
 interface Options {
 	/**
-	 * Whether to log debug messages during the token retrieval process.
-	 * Useful for troubleshooting and understanding the flow of operations. Tokens are never logged.
+	 *
+	 * Whether to log debug messages & tokens during the token retrieval process.
+	 * Useful for troubleshooting and understanding the flow of operations.
+	 *
+	 * Use with Caution, this could leak secrets!
 	 */
 	debugMode?: boolean;
 	/**

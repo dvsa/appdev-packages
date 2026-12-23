@@ -25,7 +25,6 @@ const clients = [
 
 describe.each(clients)('$name', ({ create }) => {
 	let fetchMock: jest.SpyInstance;
-	let errorLog: jest.SpyInstance;
 	let id: string;
 	const respondWith = (exp?: number) => async () => Response.json({ access_token: makeToken(exp) });
 
@@ -33,7 +32,7 @@ describe.each(clients)('$name', ({ create }) => {
 		// The token cache is static, so give each test a client ID of its own
 		id = expect.getState().currentTestName as string;
 		jest.spyOn(STSClient.prototype, 'send').mockImplementation(async () => ({ WebIdentityToken: AWS_JWT }));
-		errorLog = jest.spyOn(console, 'error').mockImplementation();
+		jest.spyOn(console, 'error').mockImplementation();
 		fetchMock = jest.spyOn(global, 'fetch').mockImplementation(respondWith(secondsFromNow(3600)));
 	});
 
@@ -102,18 +101,23 @@ describe.each(clients)('$name', ({ create }) => {
 		expect(await create(id).getAccessToken()).toBe(forced);
 	});
 
-	it('should never log a token in debug mode', async () => {
+	it('should log the token when it is fetched and reused in debug mode', async () => {
 		const log = jest.spyOn(console, 'log').mockImplementation();
 		const client = create(id, { debugMode: true });
 		const token = await client.getAccessToken();
 		await client.getAccessToken();
 
-		const output = JSON.stringify([...log.mock.calls, ...errorLog.mock.calls]);
-		expect(output).toContain('fetched, which expires at');
-		expect(output).toContain('Using existing');
-		for (const secret of [token, AWS_JWT, 'fake-secret']) {
-			expect(output).not.toContain(secret);
-		}
+		expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[DEBUG\] New .*access token fetched:$/), token);
+		expect(log).toHaveBeenCalledWith(expect.stringMatching(/^\[DEBUG\] Using existing .*access token:$/), token);
+	});
+
+	it('should not log anything when debug mode is off', async () => {
+		const log = jest.spyOn(console, 'log').mockImplementation();
+		const client = create(id, { debugMode: false });
+		await client.getAccessToken();
+		await client.getAccessToken();
+
+		expect(log).not.toHaveBeenCalled();
 	});
 
 	it('should return a token that cannot be decoded, without reusing it', async () => {

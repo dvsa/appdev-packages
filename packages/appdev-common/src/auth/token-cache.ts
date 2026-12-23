@@ -25,7 +25,7 @@ export class TokenCache {
 			if (token && !isExpired(token, expirySkewSeconds)) {
 				if (debugMode) {
 					// biome-ignore lint/suspicious/noConsole: intentional debug logging
-					console.log(`[DEBUG] Using existing ${description}, which expires at ${getExpiry(token)}`);
+					console.log(`[DEBUG] Using existing ${description}:`, token);
 				}
 				return token;
 			}
@@ -62,7 +62,7 @@ export class TokenCache {
 
 		if (debugMode) {
 			// biome-ignore lint/suspicious/noConsole: intentional debug logging
-			console.log(`[DEBUG] New ${description} fetched, which expires at ${getExpiry(token)}`);
+			console.log(`[DEBUG] New ${description} fetched:`, token);
 		}
 
 		this.tokens.set(key, token);
@@ -86,13 +86,4 @@ function isExpired(token: string, skewSeconds: number): boolean {
 
 	// treat as expired if we're within the skew window
 	return Math.floor(Date.now() / 1000) >= exp - skewSeconds;
-}
-
-function getExpiry(token: string): string {
-	try {
-		const { exp } = decodeJwt(token);
-		return exp ? new Date(exp * 1000).toISOString() : 'an unknown time';
-	} catch {
-		return 'an unknown time';
-	}
 }

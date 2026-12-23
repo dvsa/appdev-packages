@@ -10,8 +10,11 @@ export interface AzureTokenResponse {
 
 interface Options {
 	/**
-	 * Whether to log debug messages during the token retrieval process.
-	 * Useful for troubleshooting and understanding the flow of operations. Tokens are never logged.
+	 *
+	 * Whether to log debug messages & tokens during the token retrieval process.
+	 * Useful for troubleshooting and understanding the flow of operations.
+	 *
+	 * Use with Caution, this could leak secrets!
 	 */
 	debugMode?: boolean;
 	/**
@@ -86,7 +89,7 @@ export class AwsOIDCAzureTokenClient {
 
 		if (this.options?.debugMode) {
 			// biome-ignore lint/suspicious/noConsole: intentional debug logging
-			console.log('[DEBUG] AWS JWT obtained');
+			console.log('[DEBUG] AWS JWT obtained', awsJwt);
 		}
 
 		const searchParams = new URLSearchParams({
