@@ -63,6 +63,16 @@ const defaultFeatureFlags = {
 		writeAurora: false,
 	},
 	/**
+	 * Feature flags for the CVS technical records domain
+	 */
+	techRecordsDB: {
+		enabled: false,
+		readAurora: false,
+		writeAurora: false,
+		// Set to true to enable backfill specific behaviour for transformation-service
+		backfill: false
+	},
+	/**
 	 * Feature flags for actioning entries in the outbox
 	 */
 	outbox: {
