@@ -71,6 +71,15 @@ const defaultFeatureFlags = {
 		purging: false,
 		reporting: false,
 	},
+	/**
+	 * Feature flags for including site readiness checks in the automated processes
+	 */
+	siteReadiness: {
+		enabled: false,
+		atfReportGen: false,
+		retroGen: false,
+		scheduledOps: false,
+	},
 };
 
 export type FeatureFlags = typeof defaultFeatureFlags;
