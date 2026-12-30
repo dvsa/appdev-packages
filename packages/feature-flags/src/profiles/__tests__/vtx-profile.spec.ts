@@ -39,6 +39,10 @@ describe('app config configuration', () => {
 		expect(flags.skipAutomatedProcesses.updateStoreTestResults).toBe(false);
 		expect(flags.skipAutomatedProcesses.importTestStation).toBe(false);
 		expect(flags.skipAutomatedProcesses.updateTestVrm).toBe(false);
+		expect(flags.siteReadiness.enabled).toBe(false);
+		expect(flags.siteReadiness.atfReportGen).toBe(false);
+		expect(flags.siteReadiness.retroGen).toBe(false);
+		expect(flags.siteReadiness.scheduledOps).toBe(false);
 	});
 
 	it('should override some flags with a partial response', async () => {
@@ -59,6 +63,12 @@ describe('app config configuration', () => {
 				exportAnts: true,
 				updateStoreTechRecords: true,
 			},
+			siteReadiness: {
+				enabled: true,
+				atfReportGen: true,
+				retroGen: true,
+				scheduledOps: true,
+			},
 		};
 
 		getAppConfig.mockReturnValue(expectedFlags);
@@ -76,5 +86,9 @@ describe('app config configuration', () => {
 		expect(flags.skipAutomatedProcesses.exportAnts).toBe(true);
 		expect(flags.skipAutomatedProcesses.updateStoreTechRecords).toBe(true);
 		expect(flags.skipAutomatedProcesses.updateStoreTestResults).toBe(false);
+		expect(flags.siteReadiness.enabled).toBe(true);
+		expect(flags.siteReadiness.atfReportGen).toBe(true);
+		expect(flags.siteReadiness.retroGen).toBe(true);
+		expect(flags.siteReadiness.scheduledOps).toBe(true);
 	});
 });
